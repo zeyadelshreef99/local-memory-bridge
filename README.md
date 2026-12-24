@@ -1,5 +1,7 @@
 # Local Memory Bridge
 
+[العربية](README.ar.md)
+
 **Your coding assistants forget. This gives them one shared memory.**
 Decisions, tasks and handoffs you save in Claude Code are searchable in Codex
 and Antigravity — stored in one encrypted vault on your own machine, served
