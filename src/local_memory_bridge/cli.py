@@ -127,7 +127,12 @@ def main(argv=None):
             command.add_argument("--interval", type=float, default=30)
     command = commands.add_parser("import-commit")
     command.add_argument("preview_id")
-    for name in ("forget", "confirm", "release", "review"):
+    command = commands.add_parser("forget", help="Preview and confirm cascading record deletion")
+    command.add_argument("id")
+    flags = command.add_mutually_exclusive_group()
+    flags.add_argument("--dry-run", action="store_true", help="List affected IDs and kinds without deleting")
+    flags.add_argument("--yes", action="store_true", help="Explicitly authorize deletion without prompting")
+    for name in ("confirm", "release", "review"):
         command = commands.add_parser(name)
         command.add_argument("id")
     command = commands.add_parser(
@@ -163,6 +168,36 @@ def main(argv=None):
 
             with restore_portable(args.source, args.vault, getpass.getpass("Backup password: ")):
                 result = {"restored": True}
+        elif args.command == "forget":
+            from .keys import load_key
+            from .store import Vault
+
+            if not args.dry_run and not args.yes and not sys.stdin.isatty():
+                raise VaultError("forget_requires_confirmation_or_yes")
+            key = load_key(args.vault, create=False)
+            records = Vault.preview_forget(args.vault, key, args.project, args.id)
+            if args.dry_run:
+                result = {"records": records}
+            else:
+                # Keep stdout machine-readable (one final result). Print the
+                # exact dry-run list to stderr before asking for confirmation.
+                print(json.dumps({"records": records}, sort_keys=True), file=sys.stderr, flush=True)
+                confirmed = args.yes
+                if not confirmed:
+                    print("Permanently forget these records? [y/N] ", end="", file=sys.stderr, flush=True)
+                    try:
+                        confirmed = sys.stdin.readline().strip().lower() in {"y", "yes"}
+                    except KeyboardInterrupt:
+                        confirmed = False
+                if confirmed:
+                    with Vault(args.vault, key) as vault:
+                        result = {
+                            "removed": vault.forget(
+                                args.project, args.id, expected_ids={row["id"] for row in records}
+                            )
+                        }
+                else:
+                    result = {"removed": 0, "cancelled": True}
         else:
             from .keys import load_key
             from .store import Vault
@@ -200,8 +235,6 @@ def main(argv=None):
                     if args.interval < 5:
                         raise VaultError("minimum_watch_interval_5_seconds")
                     result = _watch(vault, args)
-                elif args.command == "forget":
-                    result = {"removed": vault.forget(args.project, args.id)}
                 elif args.command == "confirm":
                     result = {"revision": vault.confirm(args.project, args.id)["revision"]}
                 elif args.command == "release":

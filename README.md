@@ -188,7 +188,17 @@ Portable backups use interactive passwords (12+ characters), standard scrypt and
 
 Draft schema v1 stores migrate transactionally to v2, after an encrypted `pre-v2-*.backup`. Newer unsupported schemas refuse writes. When a release changes how words are normalized, the search index is rebuilt once, the first time the vault is opened. Update every client that shares the vault together: a client still running an older version keeps writing old-style index entries. V2 authenticates quarantine state as well as record contents/metadata.
 
-Forget removes the selected record, linked derivatives/history/index entries and creates a keyed tombstone against re-import. It cannot identify unlinked semantic copies. Original histories, previous exports/backups and physical SSD remnants are not erased.
+Forget removes the selected record, linked derivatives/history/index entries and creates a keyed tombstone against re-import. This includes a newer decision that supersedes the selected decision, or a handoff that cites it. It cannot identify unlinked semantic copies. Original histories, previous exports/backups and physical SSD remnants are not erased.
+
+Preview first without changing the vault:
+
+```powershell
+lmb --project shared forget RECORD_ID --dry-run
+```
+
+The JSON preview lists only affected record IDs and kinds, not their contents. By default, `forget` prints the same list to standard error and asks for confirmation (anything other than `y` or `yes` cancels). Scripts must explicitly pass `--yes`; non-interactive use without it is refused. The final JSON result stays on standard output. Deletion recomputes the affected IDs in its transaction and refuses if the set changed after the preview: run the command again to review the new set.
+
+The preview reads an authenticated, read-only SQLite snapshot and does not initialize, migrate or reindex the vault. A legacy schema requires the normal `lmb status` open/migration before retrying. If a consistent snapshot cannot be obtained (including an active WAL without its existing shared-memory sidecar), the command refuses rather than deleting from an incomplete preview.
 
 **Plaintext warning** — `export --output NEW_FILE` writes unencrypted JSONL. Keep it out of Git and synced folders and delete it when done. Use password-encrypted `backup` and `restore` for a full vault transfer. Exports never include internal import plans. They exclude quarantined records unless you pass `--include-quarantine` and refuse to overwrite a file.
 

@@ -438,26 +438,71 @@ class Vault:
             project, rid, item["content"], expected_revision=item["revision"], status="user-confirmed"
         )
 
-    def forget(self, project, rid):
+    def _forget_plan(self, project, rid):
+        """Compute the existing scoped deletion closure, including quarantined records."""
+        self.get(project, rid, include_quarantine=True)
+        scope = self.scope(project)
+        rows = self.db.execute("SELECT id,origin FROM records WHERE scope=?", (scope,)).fetchall()
+        records = {}
+        for candidate, origin in rows:
+            record = self.get(project, candidate, include_quarantine=True)
+            # Keep only metadata used by the closure; do not retain decrypted
+            # contents for the whole project.
+            records[candidate] = (record["kind"], record["evidence_ids"], origin)
+        remove = {rid}
+        changed = True
+        while changed:
+            changed = False
+            for candidate, (_, evidence, _) in records.items():
+                if candidate not in remove and remove.intersection(evidence):
+                    remove.add(candidate)
+                    changed = True
+        return {candidate: (records[candidate][0], records[candidate][2]) for candidate in sorted(remove)}
+
+    @classmethod
+    def preview_forget(cls, path, secret, project, rid):
+        """Read an authenticated SQLite snapshot without opening/migrating the live vault."""
+        from .adapters import sqlite_snapshot
+
+        path = Path(path)
+        # A rollback journal may contain recovery state. Do not attempt recovery
+        # or treat an immutable read of an interrupted transaction as authoritative.
+        if (path / "memory.db-journal").exists():
+            raise VaultError("forget_preview_unavailable")
+        try:
+            with sqlite_snapshot(path / "memory.db") as db:
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                if version == 1:
+                    raise VaultError("forget_preview_requires_migration")
+                if version != SCHEMA:
+                    raise VaultError("unsupported_schema")
+                validate_layout(db)
+                snapshot = cls.__new__(cls)
+                snapshot.path, snapshot.secret, snapshot.cipher = path, secret, Cipher(secret)
+                snapshot.lock, snapshot.db = threading.RLock(), db
+                check = db.execute("SELECT v FROM meta WHERE k='check'").fetchone()
+                if not check or snapshot.cipher.open(check[0], b"lmb-check-v1") != {"schema": SCHEMA}:
+                    raise VaultError("authentication_failed")
+                plan = snapshot._forget_plan(project, rid)
+                if any(kind not in KINDS for kind, _ in plan.values()):
+                    raise VaultError("invalid_record")
+                return [{"id": candidate, "kind": kind} for candidate, (kind, _) in plan.items()]
+        except sqlite3.Error as exc:
+            raise VaultError("forget_preview_unavailable") from exc
+
+    def forget(self, project, rid, *, expected_ids=None):
         with self.transaction():
-            self.get(project, rid, include_quarantine=True)
+            plan = self._forget_plan(project, rid)
+            # Recompute under BEGIN IMMEDIATE, before any tombstone or DELETE.
+            # IDs, not a count, are compared because a concurrent replacement
+            # can leave the number of affected records unchanged.
+            if expected_ids is not None and set(plan) != set(expected_ids):
+                raise VaultError("forget_preview_changed")
             scope = self.scope(project)
-            rows = self.db.execute("SELECT id,origin FROM records WHERE scope=?", (scope,)).fetchall()
-            remove = {rid}
-            changed = True
-            while changed:
-                changed = False
-                for candidate, _ in rows:
-                    if candidate not in remove and remove.intersection(
-                        self.get(project, candidate, include_quarantine=True)["evidence_ids"]
-                    ):
-                        remove.add(candidate)
-                        changed = True
-            for candidate, origin in rows:
-                if candidate in remove:
-                    self.db.execute("INSERT OR IGNORE INTO tombstones VALUES(?,?)", (scope, origin))
-                    self.db.execute("DELETE FROM records WHERE id=?", (candidate,))
-            return len(remove)
+            for candidate, (_, origin) in plan.items():
+                self.db.execute("INSERT OR IGNORE INTO tombstones VALUES(?,?)", (scope, origin))
+                self.db.execute("DELETE FROM records WHERE id=?", (candidate,))
+            return len(plan)
 
     def status(self, project):
         with self.lock:
