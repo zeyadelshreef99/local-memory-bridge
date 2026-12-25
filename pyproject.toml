@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "local-memory-bridge"
-version = "0.1.2"
+version = "0.1.3"
 description = "Local encrypted project memory shared by MCP clients"
 readme = "README.md"
 license = "MIT"
