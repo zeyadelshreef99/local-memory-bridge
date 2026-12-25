@@ -193,12 +193,12 @@ Forget removes the selected record, linked derivatives/history/index entries and
 Preview first without changing the vault:
 
 ```powershell
-lmb --project shared forget RECORD_ID --dry-run
+.\.venv\Scripts\lmb.exe --project shared forget RECORD_ID --dry-run
 ```
 
-The JSON preview lists only affected record IDs and kinds, not their contents. By default, `forget` prints the same list to standard error and asks for confirmation (anything other than `y` or `yes` cancels). Scripts must explicitly pass `--yes`; non-interactive use without it is refused. The final JSON result stays on standard output. Deletion recomputes the affected IDs in its transaction and refuses if the set changed after the preview: run the command again to review the new set.
+The JSON preview lists only affected record IDs and kinds, not their contents. By default, `forget` prints the same list to standard error and asks for confirmation (anything other than `y` or `yes` cancels). Scripts must explicitly pass `--yes`; non-interactive use without it is refused, including end-of-file while waiting for confirmation. The final JSON result stays on standard output. Deletion recomputes the affected IDs in its transaction and refuses if the set changed after the preview: run the command again to review the new set.
 
-The preview reads an authenticated, read-only SQLite snapshot and does not initialize, migrate or reindex the vault. A legacy schema requires the normal `lmb status` open/migration before retrying. If a consistent snapshot cannot be obtained (including an active WAL without its existing shared-memory sidecar), the command refuses rather than deleting from an incomplete preview.
+The preview reads an authenticated, read-only SQLite snapshot and does not initialize, migrate or reindex the vault. A legacy schema requires the normal `lmb status` open/migration before retrying. If a consistent snapshot cannot be obtained (including an active WAL without its existing shared-memory sidecar), the command refuses rather than deleting from an incomplete preview. The snapshot is limited to 512 MiB; larger vaults are refused even with `--yes`.
 
 **Plaintext warning** — `export --output NEW_FILE` writes unencrypted JSONL. Keep it out of Git and synced folders and delete it when done. Use password-encrypted `backup` and `restore` for a full vault transfer. Exports never include internal import plans. They exclude quarantined records unless you pass `--include-quarantine` and refuse to overwrite a file.
 

@@ -68,6 +68,28 @@ def test_default_interactive_cancel_preserves_records(graph, monkeypatch, capsys
     assert disk(path) == before
 
 
+@pytest.mark.parametrize(
+    ("input_text", "expected_code", "expected_result"),
+    [
+        ("", 2, {"error": "forget_requires_confirmation_or_yes"}),
+        ("\n", 0, {"removed": 0, "cancelled": True}),
+    ],
+)
+def test_interactive_eof_differs_from_plain_enter(
+    graph, monkeypatch, capsys, input_text, expected_code, expected_result
+):
+    path, _, old, expected, _, _ = graph
+    before = disk(path)
+    # Windows NUL can report isatty() == True even when readline() returns EOF.
+    monkeypatch.setattr("sys.stdin", Terminal(input_text))
+    assert run(path, old) == expected_code
+    output = capsys.readouterr()
+    assert json.loads(output.out) == expected_result
+    assert json.loads(output.err.splitlines()[0])["records"] == expected
+    assert "PRIVATE_" not in output.out + output.err
+    assert disk(path) == before
+
+
 def test_noninteractive_refuses_and_yes_deletes_only_previewed(graph, monkeypatch, capsys):
     path, secret, old, expected, keep, other = graph
     before = disk(path)

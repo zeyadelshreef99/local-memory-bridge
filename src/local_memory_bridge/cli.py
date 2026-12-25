@@ -186,7 +186,10 @@ def main(argv=None):
                 if not confirmed:
                     print("Permanently forget these records? [y/N] ", end="", file=sys.stderr, flush=True)
                     try:
-                        confirmed = sys.stdin.readline().strip().lower() in {"y", "yes"}
+                        answer = sys.stdin.readline()
+                        if answer == "":
+                            raise VaultError("forget_requires_confirmation_or_yes")
+                        confirmed = answer.strip().lower() in {"y", "yes"}
                     except KeyboardInterrupt:
                         confirmed = False
                 if confirmed:
