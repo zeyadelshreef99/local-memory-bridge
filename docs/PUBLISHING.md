@@ -13,7 +13,7 @@ python scripts/run.py ruff format --check src tests scripts
 python scripts/run.py build
 ```
 
-Install the resulting wheel into a fresh environment outside the source tree and run `python -m local_memory_bridge.demo` on Windows before uploading. Confirm version `0.1.0rc1`, the MIT license in wheel metadata, and successful temporary-vault cleanup. Hash the exact assets that are uploaded.
+Install the resulting wheel into a fresh environment outside the source tree and run `python -m local_memory_bridge.demo` on Windows before uploading. Confirm that the version matches `pyproject.toml`, the MIT license in wheel metadata, and successful temporary-vault cleanup. Hash the exact assets that are uploaded.
 
 ## PyPI: account setup is still required
 

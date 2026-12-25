@@ -6,7 +6,10 @@ import hashlib
 from pathlib import Path
 import sys
 import tarfile
+import tomllib
 import zipfile
+
+PROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
 
 def main():
@@ -17,11 +20,12 @@ def main():
     sources = list(args.directory.glob("*.tar.gz"))
     if len(wheels) != 1 or len(sources) != 1:
         raise SystemExit("Expected exactly one wheel and one source distribution")
+    version = tomllib.loads(PROJECT.read_text(encoding="utf-8"))["project"]["version"]
     with zipfile.ZipFile(wheels[0]) as archive:
         names = archive.namelist()
         metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA"))
         metadata = Parser().parsestr(archive.read(metadata_name).decode("utf-8"))
-        if metadata["License-Expression"] != "MIT" or metadata["Version"] != "0.1.0rc1":
+        if metadata["License-Expression"] != "MIT" or metadata["Version"] != version:
             raise SystemExit("Unexpected package license or version")
         if "local_memory_bridge/demo.py" not in names:
             raise SystemExit("Demo is missing from wheel")

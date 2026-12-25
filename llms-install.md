@@ -12,7 +12,7 @@ assistants one shared, encrypted, project-scoped memory: explicit notes,
 decisions, tasks and handoffs saved in a local vault and retrieved through MCP.
 No cloud service, no model API key, no network listener.
 
-- Package: `local-memory-bridge` on PyPI, version 0.1.2
+- Package: `local-memory-bridge` on PyPI, version 0.1.3
 - Registry name: `io.github.zeyadelshreef99/local-memory-bridge`
 - License: MIT · Python 3.12+
 - Tools: `memory_search`, `memory_get`, `memory_save`, `memory_status`,

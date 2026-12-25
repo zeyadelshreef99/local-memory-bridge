@@ -33,7 +33,7 @@ trade-off, and losing the key loses the vault.
 
 Something not working? See the [troubleshooting guide](docs/TROUBLESHOOTING.md).
 
-**Status:** alpha/prerelease (0.1.2), MIT. Listed in the
+**Status:** alpha/prerelease (0.1.3), MIT. Listed in the
 [Official MCP Registry](https://registry.modelcontextprotocol.io/) as
 `io.github.zeyadelshreef99/local-memory-bridge`, on
 [Glama](https://glama.ai/mcp/servers/zeyadelshreef99/local-memory-bridge)

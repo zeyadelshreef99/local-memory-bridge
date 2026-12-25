@@ -6,13 +6,13 @@
     "url": "https://github.com/zeyadelshreef99/local-memory-bridge",
     "source": "github"
   },
-  "version": "0.1.2",
+  "version": "0.1.3",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "local-memory-bridge",
       "runtimeHint": "uvx",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "transport": {
         "type": "stdio"
       },

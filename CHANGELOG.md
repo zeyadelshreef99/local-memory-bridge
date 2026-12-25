@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.3
+
+**Upgrading:** update every client that shares a vault together. `uvx` can keep using a cached older version; run `uvx local-memory-bridge@latest --version` once to refresh it, and `pip install --upgrade local-memory-bridge` for pip installs. The first time a vault is opened, its search index is rebuilt once.
+
+### Fixed
+
+- Credentials with prefixed or camelCase names (`DB_PASSWORD`, `client_secret`, `dbPassword`), passwords in URLs and common Arabic labels are now redacted before storage. Records saved by an older version are not rescanned: if one contains a credential, change that credential and remove the record with `lmb forget` ([#68](https://github.com/zeyadelshreef99/local-memory-bridge/pull/68)).
+- Records written by an older version stay searchable after Arabic spelling rules change ([#68](https://github.com/zeyadelshreef99/local-memory-bridge/pull/68)).
+- `lmb --version` reports the installed version. Releases 0.1.1 and 0.1.2 reported `0.1.0rc1`.
+- An invalid `LMB_VAULT_KEY` error now says that standard base64 is expected ([#33](https://github.com/zeyadelshreef99/local-memory-bridge/pull/33)).
+
+### Added
+
+- Arabic search matches ة/ه, ى/ي and the hamza forms of alef ([#32](https://github.com/zeyadelshreef99/local-memory-bridge/pull/32)).
+- When no record contains every search word, `memory_search` retries the words one by one ([#34](https://github.com/zeyadelshreef99/local-memory-bridge/pull/34)). The marker that identifies these results does not reach MCP clients yet ([#62](https://github.com/zeyadelshreef99/local-memory-bridge/issues/62)).
+- `lmb import-export` loads a plaintext export into a chosen project ([#57](https://github.com/zeyadelshreef99/local-memory-bridge/pull/57)).
+- `--client` accepts `cursor`, `vscode`, `cline` and `claude-desktop` ([#58](https://github.com/zeyadelshreef99/local-memory-bridge/pull/58)).
+- Troubleshooting guide ([#55](https://github.com/zeyadelshreef99/local-memory-bridge/pull/55)), installed-client verification notes ([#19](https://github.com/zeyadelshreef99/local-memory-bridge/pull/19)), and contribution templates ([#31](https://github.com/zeyadelshreef99/local-memory-bridge/pull/31)).
+
+Thanks to @tejavision, @Pybsama, @Sabdikay, @sapeya-dev, @flaviomartil and @pawanshrivas7 for their contributions.
+
 ## 0.1.0rc1 — Windows public trial
 
 - Added a reproducible synthetic CLI demo with temporary DPAPI-backed storage, cross-process retrieval and project-isolation checks.
