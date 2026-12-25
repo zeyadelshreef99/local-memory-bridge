@@ -10,7 +10,12 @@ from .adapters import ADAPTER_VERSION, AdapterError, MAX_INPUT, read_messages
 from .errors import VaultError
 
 _KEYS = re.compile(
-    r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|AKIA[A-Z0-9]{16})\b"
+    r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|AKIA[A-Z0-9]{16}"
+    r"|xox[bpras]-[A-Za-z0-9-]{10,}"
+    r"|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}"
+    r"|AIza[A-Za-z0-9_-]{20,}"
+    r"|glpat-[A-Za-z0-9_-]{16,}"
+    r"|npm_[A-Za-z0-9]{16,})\b"
 )
 # A name may carry a prefix (DB_PASSWORD, client_secret, dbPassword). The prefix itself is not
 # matched, only checked, so long underscore-separated input cannot cause quadratic scanning.
