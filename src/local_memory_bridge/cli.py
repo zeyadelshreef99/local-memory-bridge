@@ -97,6 +97,73 @@ def _watch(vault, args):
         return {"stopped": True, **dict(totals)}
 
 
+def doctor(args):
+    """Read-only setup diagnosis. Never creates, modifies or deletes anything."""
+    import platform
+    import sqlite3
+
+    from .keys import ENV_KEY_VAR, _env_key
+    from .errors import VaultError
+
+    checks = []
+
+    def add(status, name, detail, hint=""):
+        checks.append({"check": name, "status": status, "detail": detail, "hint": hint})
+
+    add("OK", "package", f"local-memory-bridge {__version__}")
+    add("OK", "python", platform.python_version())
+    add("OK", "platform", f"{platform.system()} {platform.release()}")
+
+    if os.name == "nt":
+        add("OK", "key_mode", "DPAPI, current Windows user")
+    else:
+        if not os.environ.get(ENV_KEY_VAR, "").strip():
+            add("FAIL", "key_mode", f"{ENV_KEY_VAR} is not set",
+                f"export {ENV_KEY_VAR} to a base64-encoded 32-byte key")
+        else:
+            try:
+                _env_key()
+                add("OK", "key_mode", f"{ENV_KEY_VAR} present and well formed")
+            except VaultError as exc:
+                add("FAIL", "key_mode", f"{ENV_KEY_VAR} is not usable: {exc}",
+                    "the key must be standard base64 of exactly 32 bytes")
+
+    vault = Path(args.vault)
+    if not vault.exists():
+        add("FAIL", "vault", f"{vault} does not exist", "run `lmb init` or pass --vault")
+    elif not vault.is_dir():
+        add("FAIL", "vault", f"{vault} is not a directory", "pass --vault with a directory")
+    else:
+        writable = os.access(vault, os.W_OK)
+        add("OK" if writable else "FAIL", "vault",
+            f"{vault} ({'writable' if writable else 'not writable'})",
+            "" if writable else "fix ownership or permissions on the vault directory")
+        database = vault / "memory.db"
+        if not database.exists():
+            add("WARN", "schema", "memory.db is missing", "run `lmb init` to create the vault")
+        else:
+            try:
+                connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+                try:
+                    version = connection.execute("PRAGMA user_version").fetchone()[0]
+                    records = connection.execute("SELECT COUNT(*) FROM records").fetchone()[0]
+                finally:
+                    connection.close()
+                add("OK", "schema", f"version {version}, {records} record(s)")
+            except sqlite3.Error as exc:
+                add("FAIL", "schema", f"memory.db is unreadable: {exc}",
+                    "check that the file is a vault and that no other process holds it")
+
+    add("OK", "project", f"{args.project} (tools are pinned to this project)")
+
+    failed = any(item["status"] == "FAIL" for item in checks)
+    if not getattr(args, "json", False):
+        for item in checks:
+            line = f"{item['status']:<4} {item['check']:<9} {item['detail']}"
+            print(line + (f"  -> {item['hint']}" if item["hint"] else ""), file=sys.stderr)
+    return {"ok": not failed, "checks": checks}, (1 if failed else 0)
+
+
 def main(argv=None):
     from .errors import VaultError
 
@@ -111,6 +178,8 @@ def main(argv=None):
     )
     command.add_argument("--adapter", required=True, choices=("antigravity", "codex", "claude", "common"))
     command.add_argument("--source", required=True, type=Path)
+    command = commands.add_parser("doctor", help="Diagnose setup problems without changing anything")
+    command.add_argument("--json", action="store_true", help="Print the checks as JSON")
     commands.add_parser("init", help="Create a current-user DPAPI protected vault")
     commands.add_parser("status", help="Show scoped vault status")
     commands.add_parser("quarantine", help="List quarantined record IDs without displaying their text")
@@ -163,6 +232,8 @@ def main(argv=None):
 
             with restore_portable(args.source, args.vault, getpass.getpass("Backup password: ")):
                 result = {"restored": True}
+        elif args.command == "doctor":
+            result, code = doctor(args)
         else:
             from .keys import load_key
             from .store import Vault

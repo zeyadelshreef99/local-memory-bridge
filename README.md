@@ -178,6 +178,8 @@ Secret/medical patterns trigger redaction/quarantine before indexing. Detection 
 
 ## Recovery and administration
 
+When a client cannot open the vault, run `lmb doctor` first. It is read-only, it never creates, modifies or deletes anything, and it prints one line per check (OK / WARN / FAIL) with a one-sentence fix hint: package, Python and platform versions, the key mode in use (DPAPI on Windows, `LMB_VAULT_KEY` present and well formed elsewhere, never the key itself), whether the vault directory exists and is writable, the schema version and record count when `memory.db` can be read, and the project scope the tools are pinned to. It exits non-zero only when a check fails. Pass `--json` for the same checks as a single machine-readable object; the human lines go to stderr.
+
 ```powershell
 .\.venv\Scripts\lmb.exe backup --output "D:/chosen-destination/memory.lmb"
 .\.venv\Scripts\lmb.exe --vault "D:/new-vault" restore "D:/chosen-destination/memory.lmb"
