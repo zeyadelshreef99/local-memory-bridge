@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import heapq
 import json
 import ntpath
 from pathlib import Path
@@ -304,37 +305,51 @@ class Vault:
         scope = self.scope(project)
         terms = [self.cipher.digest("term", scope.hex() + "\0" + word) for word in words]
         with self.lock:
-            result = self._search_terms(project, scope, terms, kinds, limit, strict=True)
+            result = self._search_terms(scope, terms, kinds, limit, strict=True)
             if not result and len(terms) > 1:
-                result = self._search_terms(project, scope, terms, kinds, limit, strict=False)
+                result = self._search_terms(scope, terms, kinds, limit, strict=False)
             return result
 
-    def _search_terms(self, project, scope, terms, kinds, limit, *, strict):
+    def _search_terms(self, scope, terms, kinds, limit, *, strict):
         placeholders = ",".join("?" for _ in terms)
         having = "HAVING COUNT(DISTINCT term)=?" if strict else "HAVING COUNT(DISTINCT term)>=1"
-        params = [scope, *terms, *([len(terms)] if strict else [])]
+        params = [scope, *terms, *([len(terms)] if strict else []), scope]
         rows = self.db.execute(
-            f"SELECT rid, COUNT(DISTINCT term) AS hits FROM terms WHERE scope=? AND term IN ({placeholders}) GROUP BY rid {having} ORDER BY rid LIMIT 200",
+            f"""SELECT r.id,r.scope,r.rev,r.payload,r.quarantine,m.hits
+                FROM (SELECT rid, COUNT(DISTINCT term) AS hits FROM terms
+                      WHERE scope=? AND term IN ({placeholders}) GROUP BY rid {having}) AS m
+                JOIN records AS r ON r.id=m.rid AND r.scope=?""",
             params,
-        ).fetchall()
-        result = []
-        for rid, hits in rows:
-            item = self.get(project, rid)
-            if kinds and item["kind"] not in kinds:
-                continue
+        )
+
+        def candidates():
+            for row in rows:
+                if row[4]:
+                    raise VaultError("record_unavailable")
+                item = self._read(row[:5])
+                if kinds and item["kind"] not in kinds:
+                    continue
+                if not strict:
+                    item["match"] = "relaxed"
+                    item["matched_terms"] = row[5]
+                    item["query_terms"] = len(terms)
+                yield item
+
+        # Kind and creation time are encrypted, so rank every match before applying
+        # the limit. Retain only the best results in memory, with IDs breaking ties.
+        def rank(item):
+            return (
+                0 if strict else -item["matched_terms"],
+                item["kind"] != "decision",
+                item["created_at"],
+                item["id"],
+            )
+
+        result = heapq.nsmallest(limit, candidates(), key=rank)
+        for item in result:
             item["content_length"] = len(item["content"])
             item["content"] = item["content"][:1200]
-            if not strict:
-                item["match"] = "relaxed"
-                item["matched_terms"] = hits
-                item["query_terms"] = len(terms)
-            result.append(item)
-        if strict:
-            result.sort(key=lambda x: (x["kind"] != "decision", x["created_at"]), reverse=False)
-        else:
-            # More of the query matched first, then decisions, then oldest: the same order as a strict hit.
-            result.sort(key=lambda x: (-x["matched_terms"], x["kind"] != "decision", x["created_at"]))
-        return result[:limit]
+        return result
 
     def update(
         self, project, rid, content, *, expected_revision, status=None, evidence_ids=None, quarantine=None
