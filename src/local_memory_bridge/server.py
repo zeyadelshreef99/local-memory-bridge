@@ -261,6 +261,7 @@ def build_server(vault, project, client):
                         text,
                         expected_revision=expected_revision,
                         evidence_ids=evidence_ids,
+                        client=client,
                     )["revision"],
                 }
             if expected_revision != 0:
