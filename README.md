@@ -107,7 +107,7 @@ Default storage: `%LOCALAPPDATA%\LocalMemoryBridge`. The random vault key is wra
 | Cline | Configure MCP Servers | `cline` |
 
 Full copy-paste config for each: [llms-install.md](llms-install.md).
-`--client` is a provenance label stored on records. It names the client that wrote the record's current revision: a `handoff_write` update relabels the shared handoff with the updating client, while user-side actions (`confirm`, `release`) keep the existing label.
+`--client` is a provenance label stored on records. For handoffs, it names the client that wrote the current revision: a `handoff_write` update relabels the shared handoff with the updating client, while user-side actions (`confirm`, `release`) keep the existing label. `task_update` does not relabel tasks.
 Check `lmb serve --help` for the labels your installed version accepts. Every client sharing memory must
 use the same `--project` scope, the same vault, and (on Windows) the same
 user account.
