@@ -93,6 +93,24 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("invalid choice: 'unknown-client'", run.stderr)
 
     @clients
+    async def test_search_exposes_relaxed_metadata_only_for_fallback_results(self):
+        saved = await self.call(0, "memory_save", content="We dropped redis caching", kind="note")
+        strict = (await self.call(1, "memory_search", query="redis caching"))["records"][0]
+        self.assertEqual(strict["id"], saved["id"])
+        for field in ("match", "matched_terms", "query_terms"):
+            self.assertNotIn(field, strict)
+
+        relaxed = (await self.call(1, "memory_search", query="redis sessions caching"))["records"][0]
+        self.assertEqual(relaxed["id"], saved["id"])
+        self.assertEqual(relaxed["match"], "relaxed")
+        self.assertEqual(relaxed["matched_terms"], 2)
+        self.assertEqual(relaxed["query_terms"], 3)
+
+        fetched = (await self.call(1, "memory_get", ids=[saved["id"]]))["records"][0]
+        for field in ("match", "matched_terms", "query_terms"):
+            self.assertNotIn(field, fetched)
+
+    @clients
     async def test_three_process_save_search_handoff_and_stale_conflict(self):
         saved = await self.call(0, "memory_save", content="Shared synthetic Arabic مرحبا", kind="note")
         for who in (1, 2):
