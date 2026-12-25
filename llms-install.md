@@ -33,7 +33,7 @@ No cloud service, no model API key, no network listener.
   - never commit a config file containing the key to Git.
 - Default vault location on Windows: `%LOCALAPPDATA%\LocalMemoryBridge`.
   Keep live vaults outside Git and outside synced/shared project folders.
-- `--client` identifies the writer of new records. Use the label shown for
+- `--client` identifies the writer of a handoff's current revision; each `handoff_write` update relabels the shared handoff with the updating client. `task_update` does not relabel tasks. Use the label shown for
   each client below. Check `lmb serve --help` in the installed version: if
   it only lists `codex`, `claude` and `antigravity`, its fallback for Cursor,
   VS Code, Cline and Claude Desktop is `claude`, which records them as Claude.

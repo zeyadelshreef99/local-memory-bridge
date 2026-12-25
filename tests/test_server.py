@@ -211,6 +211,19 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone((await self.call(2, "handoff_read"))["record"])
 
     @clients
+    async def test_handoff_update_reports_latest_writer_client(self):
+        # sessions: 0 = codex, 1 = claude, 2 = antigravity; all share one vault.
+        created = await self.call(
+            1, "handoff_write", summary="from claude", next_steps=[], expected_revision=0
+        )
+        await self.call(
+            0, "handoff_write", summary="from codex", next_steps=[], expected_revision=created["revision"]
+        )
+        record = (await self.call(2, "handoff_read"))["record"]
+        self.assertEqual(record["source"]["client"], "codex")
+        self.assertIn("from codex", record["content"])
+
+    @clients
     async def test_json_and_quoted_passwords_are_not_stored_or_returned(self):
         texts = [
             '{"password":"synthetic multi word passphrase"}',
