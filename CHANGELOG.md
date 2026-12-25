@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Search ranks every matching record before applying the limit. When more than 200 records matched, it could miss a decision, an older note or a better partial match ([#72](https://github.com/zeyadelshreef99/local-memory-bridge/pull/72), thanks to @Lazorisnotgood).
+
 ## 0.1.3
 
 **Upgrading:** update every client that shares a vault together. `uvx` can keep using a cached older version; run `uvx local-memory-bridge@latest --version` once to refresh it, and `pip install --upgrade local-memory-bridge` for pip installs. The first time a vault is opened, its search index is rebuilt once.
@@ -14,12 +20,12 @@
 ### Added
 
 - Arabic search matches ة/ه, ى/ي and the hamza forms of alef ([#32](https://github.com/zeyadelshreef99/local-memory-bridge/pull/32)).
-- When no record contains every search word, `memory_search` retries the words one by one ([#34](https://github.com/zeyadelshreef99/local-memory-bridge/pull/34)). The marker that identifies these results does not reach MCP clients yet ([#62](https://github.com/zeyadelshreef99/local-memory-bridge/issues/62)).
+- When no record contains every search word, `memory_search` retries the words one by one ([#34](https://github.com/zeyadelshreef99/local-memory-bridge/pull/34)). These results carry `match: "relaxed"`, `matched_terms` and `query_terms` ([#69](https://github.com/zeyadelshreef99/local-memory-bridge/pull/69)).
 - `lmb import-export` loads a plaintext export into a chosen project ([#57](https://github.com/zeyadelshreef99/local-memory-bridge/pull/57)).
 - `--client` accepts `cursor`, `vscode`, `cline` and `claude-desktop` ([#58](https://github.com/zeyadelshreef99/local-memory-bridge/pull/58)).
 - Troubleshooting guide ([#55](https://github.com/zeyadelshreef99/local-memory-bridge/pull/55)), installed-client verification notes ([#19](https://github.com/zeyadelshreef99/local-memory-bridge/pull/19)), and contribution templates ([#31](https://github.com/zeyadelshreef99/local-memory-bridge/pull/31)).
 
-Thanks to @tejavision, @Pybsama, @Sabdikay, @sapeya-dev, @flaviomartil and @pawanshrivas7 for their contributions.
+Thanks to @tejavision, @Pybsama, @Sabdikay, @sapeya-dev, @flaviomartil, @pawanshrivas7 and @Lazorisnotgood for their contributions.
 
 ## 0.1.0rc1 — Windows public trial
 
