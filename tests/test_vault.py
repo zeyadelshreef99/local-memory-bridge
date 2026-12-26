@@ -175,3 +175,87 @@ class SearchFallbackTests(unittest.TestCase):
     def test_a_single_word_query_has_no_fallback(self):
         self.v.save("p", "cache warming notes", kind="note")
         self.assertEqual(self.v.search("p", "demo"), [])
+
+
+class SupersededMarkerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.secret = os.urandom(32)
+        self.v = Vault(Path(self.tmp.name), self.secret)
+
+    def tearDown(self):
+        self.v.close()
+        self.tmp.cleanup()
+
+    def test_search_marks_a_superseded_record_and_leaves_the_successor_alone(self):
+        old = self.v.save("p", "deploy target staging cluster", client="codex")
+        new = self.v.save(
+            "p", "deploy target production cluster", kind="decision", client="claude", supersedes=old["id"]
+        )
+        found = {item["id"]: item for item in self.v.search("p", "deploy cluster")}
+        self.assertEqual(found[old["id"]]["superseded_by"], new["id"])
+        self.assertNotIn("superseded_by", found[new["id"]])
+
+    def test_the_newest_successor_wins(self):
+        old = self.v.save("p", "cache layer choice", client="codex")
+        self.v.save(
+            "p",
+            "cache layer choice v2",
+            client="codex",
+            supersedes=old["id"],
+            created_at="2026-01-01T00:00:00+00:00",
+        )
+        newest = self.v.save(
+            "p",
+            "cache layer choice v3",
+            client="codex",
+            supersedes=old["id"],
+            created_at="2026-02-01T00:00:00+00:00",
+        )
+        found = {item["id"]: item for item in self.v.search("p", "cache layer")}
+        self.assertEqual(found[old["id"]]["superseded_by"], newest["id"])
+
+    def test_a_quarantined_successor_does_not_mark_anything(self):
+        old = self.v.save("p", "rollback plan alpha", client="codex")
+        self.v.save("p", "rollback plan alpha secret", client="codex", supersedes=old["id"], quarantine=True)
+        found = {item["id"]: item for item in self.v.search("p", "rollback plan")}
+        self.assertNotIn("superseded_by", found[old["id"]])
+
+    def test_a_successor_saved_by_another_connection_is_seen(self):
+        from local_memory_bridge.store import Vault
+
+        old = self.v.save("p", "deploy target staging cluster", client="codex")
+        self.assertEqual(self.v.search("p", "deploy cluster")[0]["id"], old["id"])
+        self.assertNotIn("superseded_by", self.v.search("p", "deploy cluster")[0])
+
+        with Vault(Path(self.tmp.name), self.secret) as other:
+            new = other.save(
+                "p",
+                "deploy target production cluster",
+                kind="decision",
+                client="claude",
+                supersedes=old["id"],
+            )
+
+        found = {item["id"]: item for item in self.v.search("p", "deploy cluster")}
+        self.assertEqual(found[old["id"]].get("superseded_by"), new["id"])
+
+    def test_a_damaged_record_does_not_break_search(self):
+        first = self.v.save("p", "deploy target staging cluster", client="codex")
+        second = self.v.save("p", "deploy notes for the staging cluster", client="codex")
+        other = self.v.save("p", "unrelated note about cats", client="codex")
+        self.v.close()
+
+        db = sqlite3.connect(Path(self.tmp.name) / "memory.db")
+        with db:
+            db.execute("UPDATE records SET payload=zeroblob(64) WHERE id=?", (other["id"],))
+        db.close()
+
+        self.v = Vault(Path(self.tmp.name), self.secret)
+        found = {item["id"] for item in self.v.search("p", "deploy cluster")}
+        self.assertEqual(found, {first["id"], second["id"]})
+
+    def test_unsuperseded_records_keep_their_shape(self):
+        item = self.v.save("p", "plain note about deploys", client="codex")
+        found = {x["id"]: x for x in self.v.search("p", "plain note")}
+        self.assertNotIn("superseded_by", found[item["id"]])
