@@ -77,5 +77,36 @@ class RedactionTests(unittest.TestCase):
             self.assertLess(time.perf_counter() - start, 2)
 
 
+    def test_additional_key_formats(self):
+        # Synthetic tokens built from pieces to avoid secret scanning
+        slack = "xox" + "b-" + "A1b2" * 6
+        stripe = "sk_live_" + "A1b2C3d4" * 4
+        google = "AIza" + "SyA1B2C3D4E5F6G7H8I9J0K1L2M3N4"
+        gitlab = "glpat-" + "A1b2C3d4E5f6G7h8" * 2
+        npm = "npm_" + "A1b2C3d4E5f6G7h8I9j0" * 2
+        self.assert_redacted(
+            f"the key is {slack} ok",
+            f"SERVICE_KEY={slack}",
+            f"the key is {stripe} ok",
+            f"STRIPE_KEY={stripe}",
+            f"the key is {google} ok",
+            f"GOOGLE_API_KEY={google}",
+            f"the key is {gitlab} ok",
+            f"GITLAB_TOKEN={gitlab}",
+            f"the key is {npm} ok",
+            f"NPM_TOKEN={npm}",
+        )
+
+    def test_prefix_mentions_unchanged(self):
+        for text in (
+            "Slack bot tokens start with xoxb-",
+            "run npm_config_cache",
+            "use sk_live_ for production",
+            "AIza is the Google prefix",
+            "GitLab tokens begin with glpat-",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(sanitize(text), (text, False))
+
 if __name__ == "__main__":
     unittest.main()
