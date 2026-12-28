@@ -7,6 +7,8 @@ Decisions, tasks and handoffs you save in Claude Code are searchable in Codex
 and Antigravity — stored in one encrypted vault on your own machine, served
 over MCP. No cloud, no API key, no background service.
 
+[Compare Local Memory Bridge with Mem0, Letta and plain Markdown](docs/COMPARISON.md)
+
 [![Tests](https://github.com/zeyadelshreef99/local-memory-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/zeyadelshreef99/local-memory-bridge/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/local-memory-bridge)](https://pypi.org/project/local-memory-bridge/)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
