@@ -82,10 +82,27 @@ python3 lmb_repo.py --project-dir example search "session cache"
 
 ## Optional MCP server
 
-`lmb_repo.py` stays stdlib-only. If you have the project's `.venv` (with the `mcp` package installed), `lmb_repo_mcp.py` exposes `.lmb/memory.md` over stdio MCP so Claude Code, Codex, or Antigravity can read and append records directly:
+`lmb_repo_mcp.py` exposes `.lmb/memory.md` over stdio MCP. The adapter uses
+FastMCP and the protocol tests use the 1.x client timeout API. Both changed
+in MCP 2.x. The CLI in `lmb_repo.py` still needs only the standard library.
+
+For a fresh setup, run these commands from the repository root with Python
+3.12 or newer. Skip the first command if you already have a `.venv`.
 
 ```bash
-../.venv/bin/python lmb_repo_mcp.py --project-dir /path/to/project --client claude
+python3.12 -m venv .venv
+.venv/bin/python -m pip install "mcp>=1.30,<2"
+.venv/bin/python -m unittest discover -s repo-mode/tests -v
+```
+
+On Windows, use `py -3.12` and `.venv\Scripts\python.exe` in place of
+`python3.12` and `.venv/bin/python`. The protocol tests start a temporary
+server. Check that they run without skips.
+
+To serve an initialized project from the same repository root:
+
+```bash
+.venv/bin/python repo-mode/lmb_repo_mcp.py --project-dir /path/to/project --client claude
 ```
 
 Example MCP client config (synthetic path; use `--client codex` or `--client antigravity` for other clients):
@@ -112,24 +129,20 @@ Tools exposed (fixed to the startup `--project-dir`, no caller-chosen paths):
 
 MCP limitations:
 
-- Requires the optional `mcp` dependency (`lmb_repo.py` itself still needs only Python stdlib).
 - Requires `.lmb/memory.md` to be initialized first with `lmb_repo.py init` (explicit opt-in; MCP tools never silently create `.lmb/`).
 - Refuses symlinked project directories, `.lmb` directories, and `.lmb/memory.md` files, and never writes outside the fixed startup directory.
 - Same plaintext-in-git and append-only limits as the CLI; does not mirror into the encrypted vault.
 
 ## Tests
 
-Stdlib-only tests (skips MCP tests if `mcp` is not installed):
+From `repo-mode/`, run the standard library tests (MCP tests skip when `mcp` is absent):
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-Full suite including stdio MCP protocol and CLI interop tests (from the repo root):
-
-```bash
-.venv/bin/python -m unittest discover -s repo-mode/tests -v
-```
+For the full suite including stdio MCP and CLI interop, follow the
+[optional MCP setup](#optional-mcp-server) from the repository root.
 
 Covers init/overwrite refusal, add/parse roundtrip, append-only byte stability,
 merged-format & revisit-when enforcement, secret tripwire (including metadata),
