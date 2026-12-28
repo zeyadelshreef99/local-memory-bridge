@@ -30,7 +30,7 @@ Issues = "https://github.com/zeyadelshreef99/local-memory-bridge/issues"
 Changelog = "https://github.com/zeyadelshreef99/local-memory-bridge/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["ruff>=0.14,<1", "build>=1.3,<2", "pytest>=8,<9"]
+dev = ["ruff>=0.14,<1", "build>=1.3,<2", "pytest>=8,<10"]
 
 [project.scripts]
 lmb = "local_memory_bridge.cli:main"
