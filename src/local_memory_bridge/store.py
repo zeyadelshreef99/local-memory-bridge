@@ -406,8 +406,23 @@ class Vault:
         return {rid: full[rid] for rid in rids if rid in full}
 
     def update(
-        self, project, rid, content, *, expected_revision, status=None, evidence_ids=None, quarantine=None
+        self,
+        project,
+        rid,
+        content,
+        *,
+        expected_revision,
+        status=None,
+        evidence_ids=None,
+        quarantine=None,
+        client=None,
     ):
+        """Rewrite a record, keeping its client label unless the writer names itself.
+
+        A handoff or task is updated by whichever assistant continues the work, so the
+        label has to follow the writer: passing ``client`` sets it, and the user-side
+        calls (confirm, release) leave it alone.
+        """
         if not isinstance(content, str) or not content.strip() or len(content) > 100000:
             raise VaultError("invalid_record")
         with self.transaction():
@@ -423,6 +438,8 @@ class Vault:
             payload = {k: v for k, v in record.items() if k not in {"id", "revision"}}
             payload["content"] = content
             payload["quarantined"] = bool(quarantine)
+            if client is not None:
+                payload["client"] = client
             if evidence_ids is not None:
                 for evidence in evidence_ids:
                     self.get(project, evidence)

@@ -267,6 +267,7 @@ def build_server(vault, project, client):
                         text,
                         expected_revision=expected_revision,
                         evidence_ids=evidence_ids,
+                        client=client,
                     )["revision"],
                 }
             if expected_revision != 0:
@@ -329,7 +330,9 @@ def build_server(vault, project, client):
                 old = vault.get(project, id)
                 if old["kind"] != "task":
                     raise VaultError("not_a_task")
-                item = vault.update(project, id, cleaned, expected_revision=expected_revision, status=status)
+                item = vault.update(
+                    project, id, cleaned, expected_revision=expected_revision, status=status, client=client
+                )
             else:
                 if expected_revision != 0:
                     raise VaultError("revision_conflict")

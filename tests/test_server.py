@@ -129,6 +129,24 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stale["error"], "revision_conflict")
 
     @clients
+    async def test_an_updated_handoff_names_the_client_that_wrote_it(self):
+        """Issue #63: the label has to follow the writer, not stay on the creator."""
+        first = await self.call(
+            0, "handoff_write", summary="codex wrote this", next_steps=[], expected_revision=0
+        )
+        updated = await self.call(
+            1,
+            "handoff_write",
+            summary="claude rewrote this",
+            next_steps=[],
+            expected_revision=first["revision"],
+        )
+        record = (await self.call(2, "handoff_read"))["record"]
+        self.assertEqual(record["revision"], updated["revision"])
+        self.assertEqual(record["source"]["client"], "claude")
+        self.assertIn("claude rewrote", record["content"])
+
+    @clients
     async def test_quarantine_scope_and_admin_tools_are_inaccessible(self):
         saved = await self.call(0, "memory_save", content="api_key=sk-" + "z" * 40, kind="note")
         self.assertTrue(saved["quarantined"])

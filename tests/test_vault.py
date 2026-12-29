@@ -281,6 +281,26 @@ class SupersededMarkerTests(unittest.TestCase):
         self.assertEqual(found[0]["id"], old["id"])
         self.assertEqual(found[0]["matched_terms"], 3)
 
+    def test_an_update_sets_the_client_that_wrote_the_new_revision(self):
+        item = self.v.save("p", "first handoff", kind="handoff", client="claude")
+        self.v.update("p", item["id"], "second handoff", expected_revision=1, client="codex")
+        self.assertEqual(self.v.get("p", item["id"])["client"], "codex")
+
+    def test_an_update_without_a_client_keeps_the_one_it_had(self):
+        item = self.v.save("p", "a note", client="claude")
+        self.v.update("p", item["id"], "the same note, rewritten", expected_revision=1)
+        self.assertEqual(self.v.get("p", item["id"])["client"], "claude")
+
+    def test_confirming_a_record_does_not_change_the_client(self):
+        item = self.v.save("p", "a task", kind="task", client="codex")
+        self.v.confirm("p", item["id"])
+        self.assertEqual(self.v.get("p", item["id"])["client"], "codex")
+
+    def test_releasing_a_record_does_not_change_the_client(self):
+        item = self.v.save("p", "a quarantined note", client="claude", quarantine=True)
+        self.v.release("p", item["id"])
+        self.assertEqual(self.v.get("p", item["id"])["client"], "claude")
+
     def test_unsuperseded_records_keep_their_shape(self):
         item = self.v.save("p", "plain note about deploys", client="codex")
         found = {x["id"]: x for x in self.v.search("p", "plain note")}
